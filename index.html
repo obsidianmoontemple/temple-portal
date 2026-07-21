@@ -655,29 +655,29 @@
     goToStep(0);
   });
 
-  // ---------- FETCH GLOBAL BLESSINGS & PORTAL DATA FROM GOOGLE SHEET ----------
-  async function loadGlobalBlessings() {
+  // ---------- UNIFIED DATA LOADER (BYPASSES CORS VIA POST) ----------
+  async function loadPortalData() {
     try {
-      const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=getBlessings`);
-      const data = await res.json();
-      entriesList.innerHTML = '';
-      data.forEach(entry => {
-        const div = document.createElement('div');
-        div.className = 'entry';
-        div.innerHTML = `<div class="meta">${entry.type} · ${entry.name}</div><p>${entry.text}</p>`;
-        entriesList.appendChild(div);
+      const res = await fetch(GOOGLE_SCRIPT_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'getData' })
       });
-    } catch (err) {
-      console.error('Failed to load blessings:', err);
-    }
-  }
-
-  async function loadPortalContent() {
-    try {
-      const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=getPortalData`);
       const data = await res.json();
       
-      // 1. Populate Gathering Card
+      // 1. Populate Blessing Book Entries
+      if(data.entries) {
+        entriesList.innerHTML = '';
+        data.entries.forEach(entry => {
+          const div = document.createElement('div');
+          div.className = 'entry';
+          div.innerHTML = `<div class="meta">${entry.type} · ${entry.name}</div><p>${entry.text}</p>`;
+          entriesList.appendChild(div);
+        });
+      }
+      
+      // 2. Populate Gathering Card
       if(data.gathering && data.gathering.title) {
         document.getElementById('g-when').textContent = data.gathering.when;
         document.getElementById('g-title').textContent = data.gathering.title;
@@ -687,7 +687,7 @@
         btn.onclick = () => window.open(data.gathering.link || '#', '_blank');
       }
 
-      // 2. Populate Archives Grid
+      // 3. Populate Archives Grid
       if(data.archives && data.archives.length > 0) {
         const archivesGrid = document.getElementById('archives-grid');
         archivesGrid.innerHTML = '';
@@ -932,10 +932,9 @@
     }
   });
 
-  // Run initial fetch loaders on page load
+  // Run data loader on page load
   window.addEventListener('DOMContentLoaded', () => {
-    loadGlobalBlessings();
-    loadPortalContent();
+    loadPortalData();
   });
 </script>
 
