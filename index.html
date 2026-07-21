@@ -412,15 +412,16 @@
 
 <div class="wrap">
 
+  <!-- DYNAMIC GATHERING CARD -->
   <section>
     <div class="sec-head"><h2>Next gathering</h2></div>
-    <div class="gathering">
+    <div class="gathering" id="gathering-card-container">
       <div>
-        <div class="when"></div>
-        <h3>Coming Soon!</h3>
-        <p>We look forward to our next gathering!</p>
+        <div class="when" id="g-when"></div>
+        <h3 id="g-title">Coming Soon!</h3>
+        <p id="g-desc">Connecting to sanctuary records...</p>
       </div>
-      <button class="btn">Return Soon ↗</button>
+      <button class="btn" id="g-btn">Return Soon ↗</button>
     </div>
   </section>
 
@@ -430,27 +431,11 @@
     <div class="line"></div>
   </div>
 
+  <!-- DYNAMIC ARCHIVES GRID -->
   <section>
     <div class="sec-head"><h2>Archive of missed rites</h2><span class="count">recordings &amp; manuscripts</span></div>
-    <div class="grid3">
-      <div class="card">
-        <span class="tag">Transcript</span>
-        <h4>7/7 Sopdet Rises</h4>
-        <p>and so do we!!</p>
-        <a class="link" href="#">View Here</a>
-      </div>
-      <div class="card">
-        <span class="tag">Transcript</span>
-        <h4>7/17 Group Session</h4>
-        <p>Why we look at the Stars?</p>
-        <a class="link" href="#">View Here</a>
-      </div>
-      <div class="card">
-        <span class="tag">Type - Length</span>
-        <h4></h4>
-        <p></p>
-        <a class="link" href="#"></a>
-      </div>
+    <div class="grid3" id="archives-grid">
+      <!-- Populated dynamically from Google Sheet -->
     </div>
   </section>
 
@@ -562,7 +547,6 @@
             <label id="step2-label">Write your prayer request</label>
             <textarea id="entry-text" rows="3" placeholder="Write what weighs on your heart..."></textarea>
             <input type="text" id="entry-name" placeholder="Name to read aloud (or leave blank to remain unnamed)">
-            <div class="file-attach">Attach a photo of a handwritten note (optional)</div>
             <div class="row" style="margin-top:16px;">
               <button class="btn ghost" id="back-step-1" type="button">Back</button>
               <button class="btn" id="submit-entry">Place in the book</button>
@@ -671,7 +655,7 @@
     goToStep(0);
   });
 
-  // ---------- FETCH GLOBAL BLESSINGS FROM GOOGLE SHEET ----------
+  // ---------- FETCH GLOBAL BLESSINGS & PORTAL DATA FROM GOOGLE SHEET ----------
   async function loadGlobalBlessings() {
     try {
       const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=getBlessings`);
@@ -685,6 +669,42 @@
       });
     } catch (err) {
       console.error('Failed to load blessings:', err);
+    }
+  }
+
+  async function loadPortalContent() {
+    try {
+      const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=getPortalData`);
+      const data = await res.json();
+      
+      // 1. Populate Gathering Card
+      if(data.gathering && data.gathering.title) {
+        document.getElementById('g-when').textContent = data.gathering.when;
+        document.getElementById('g-title').textContent = data.gathering.title;
+        document.getElementById('g-desc').textContent = data.gathering.desc;
+        const btn = document.getElementById('g-btn');
+        btn.textContent = data.gathering.btnText || 'Return Soon ↗';
+        btn.onclick = () => window.open(data.gathering.link || '#', '_blank');
+      }
+
+      // 2. Populate Archives Grid
+      if(data.archives && data.archives.length > 0) {
+        const archivesGrid = document.getElementById('archives-grid');
+        archivesGrid.innerHTML = '';
+        data.archives.forEach(item => {
+          const card = document.createElement('div');
+          card.className = 'card';
+          card.innerHTML = `
+            <span class="tag">${item.tag}</span>
+            <h4>${item.title}</h4>
+            <p>${item.desc}</p>
+            <a class="link" href="${item.linkUrl}" target="_blank">${item.linkText}</a>
+          `;
+          archivesGrid.appendChild(card);
+        });
+      }
+    } catch (err) {
+      console.error('Failed to load portal dynamic data:', err);
     }
   }
 
@@ -912,7 +932,11 @@
     }
   });
 
-  window.addEventListener('DOMContentLoaded', loadGlobalBlessings);
+  // Run initial fetch loaders on page load
+  window.addEventListener('DOMContentLoaded', () => {
+    loadGlobalBlessings();
+    loadPortalContent();
+  });
 </script>
 
 </body>
